@@ -1,0 +1,7 @@
+- [HMS schema facts](hms-schema-facts.md) — actual column names differ from intuition; read before writing migrations or seed changes
+- [HMS accounting design](hms-accounting-design.md) — single accountingTable with entryType column, not separate payables/receivables tables
+- [drizzle-kit push non-interactive TTY prompt](drizzle-push-noninteractive.md) — additive column/constraint changes can hang in non-TTY shells even with --force; apply via psql instead
+- [HMS doctor portal auth pattern](hms-doctor-auth.md) — browser cookie auth works without setAuthTokenGetter; zod must be in api-server deps; UseQueryOptions requires queryKey in RQ v5
+- [HMS SSE messaging pattern](hms-sse-pattern.md) — SSE routes at /events/messages/doctor and /events/messages/patient; EventEmitter bus in lib/messageEvents.ts
+- [HMS pagination pattern](hms-pagination-pattern.md) — backend returns { data, total }; frontend casts (resp as any)?.data because Orval types not regenerated
+- [HMS test mock fixes](hms-test-mock-fixes.md) — Clerk mock needs getUserList + updateUserMetadata; sessionClaims must use publicMetadata; createTestDoctor needs designation+joiningDate

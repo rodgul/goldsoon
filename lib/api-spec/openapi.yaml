@@ -1,0 +1,2653 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Hospital Management System API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+  - name: admin
+  - name: doctor
+  - name: patient
+  - name: dashboard
+  - name: patients
+  - name: employees
+  - name: departments
+  - name: medicines
+  - name: prescriptions
+  - name: labs
+  - name: vitals
+  - name: surgeries
+  - name: inventory
+  - name: assets
+  - name: accounting
+  - name: payroll
+  - name: vendors
+  - name: notifications
+  - name: settings
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  # ─── Admin: Accounts ──────────────────────────────────────────────────────
+  /admin/accounts:
+    get:
+      operationId: listAccounts
+      tags: [admin]
+      summary: List all platform accounts (Clerk users) with role and linked record info
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Account"
+
+  /admin/accounts/pending-doctors:
+    get:
+      operationId: listPendingDoctorAccounts
+      tags: [admin]
+      summary: List doctor accounts awaiting Admin approval
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Account"
+
+  /admin/accounts/{clerkUserId}/approve:
+    post:
+      operationId: approveDoctorAccount
+      tags: [admin]
+      parameters:
+        - { name: clerkUserId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountActionResult"
+
+  /admin/accounts/{clerkUserId}/reject:
+    post:
+      operationId: rejectDoctorAccount
+      tags: [admin]
+      parameters:
+        - { name: clerkUserId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountActionResult"
+
+  /admin/accounts/{clerkUserId}/role:
+    patch:
+      operationId: updateAccountRole
+      tags: [admin]
+      parameters:
+        - { name: clerkUserId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountRoleInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountActionResult"
+
+  /admin/accounts/{clerkUserId}/deactivate:
+    post:
+      operationId: deactivateAccount
+      tags: [admin]
+      parameters:
+        - { name: clerkUserId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountActionResult"
+
+  /admin/accounts/{clerkUserId}/reactivate:
+    post:
+      operationId: reactivateAccount
+      tags: [admin]
+      parameters:
+        - { name: clerkUserId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountActionResult"
+
+  # ─── Doctor ───────────────────────────────────────────────────────────────
+  /doctor/register:
+    post:
+      operationId: registerDoctor
+      tags: [doctor]
+      summary: Register as a doctor (creates employees row + sets role=doctor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterDoctorInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "200":
+          description: Already registered (idempotent update)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+
+  /doctor/me:
+    get:
+      operationId: getDoctorMe
+      tags: [doctor]
+      summary: Get the calling doctor's own employee record and approval status
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+
+  /doctor/patients:
+    get:
+      operationId: listDoctorPatients
+      tags: [doctor]
+      summary: List patients assigned to the calling doctor
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Patient"
+
+  /doctor/patients/{patientId}:
+    get:
+      operationId: getDoctorPatient
+      tags: [doctor]
+      summary: Get a single patient assigned to the calling doctor
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+
+  /doctor/patients/{patientId}/vitals:
+    get:
+      operationId: listDoctorPatientVitals
+      tags: [doctor]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vital"
+    post:
+      operationId: createDoctorPatientVital
+      tags: [doctor]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VitalInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vital"
+
+  /doctor/patients/{patientId}/prescriptions:
+    get:
+      operationId: listDoctorPatientPrescriptions
+      tags: [doctor]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Prescription"
+    post:
+      operationId: createDoctorPatientPrescription
+      tags: [doctor]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoctorPrescriptionInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prescription"
+
+  /doctor/patients/{patientId}/lab-reports:
+    get:
+      operationId: listDoctorPatientLabReports
+      tags: [doctor]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LabReport"
+
+  /doctor/patients/{patientId}/surgeries:
+    get:
+      operationId: listDoctorPatientSurgeries
+      tags: [doctor]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Surgery"
+
+  # ─── Dashboard ────────────────────────────────────────────────────────────
+  # ─── Doctor: Appointments & Messages (doctor-side) ───────────────────────────
+  /doctor/appointments:
+    get:
+      operationId: listDoctorAppointments
+      tags: [doctor]
+      summary: List all appointments for the calling doctor's patients
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Appointment"
+
+  /doctor/appointments/{id}:
+    patch:
+      operationId: updateDoctorAppointment
+      tags: [doctor]
+      summary: Confirm, complete, or cancel an appointment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAppointmentInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+
+  /doctor/patients/{patientId}/messages:
+    get:
+      operationId: listDoctorPatientMessages
+      tags: [doctor]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+    post:
+      operationId: createDoctorPatientMessage
+      tags: [doctor]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  # ─── Patient ──────────────────────────────────────────────────────────────────
+  /patient/register:
+    post:
+      operationId: registerPatient
+      tags: [patient]
+      summary: Register as a patient (creates patients row + sets role=patient)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterPatientInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+        "200":
+          description: Already registered (idempotent update)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+
+  /patient/me:
+    get:
+      operationId: getPatientMe
+      tags: [patient]
+      summary: Get the calling patient's own record
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+
+  /patient/records:
+    get:
+      operationId: getPatientRecords
+      tags: [patient]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+
+  /patient/vitals:
+    get:
+      operationId: listPatientVitals
+      tags: [patient]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vital"
+
+  /patient/prescriptions:
+    get:
+      operationId: listPatientPrescriptions
+      tags: [patient]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Prescription"
+
+  /patient/lab-reports:
+    get:
+      operationId: listPatientLabReports
+      tags: [patient]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LabReport"
+
+  /patient/surgeries:
+    get:
+      operationId: listPatientSurgeries
+      tags: [patient]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Surgery"
+
+  /patient/billing:
+    get:
+      operationId: listPatientBilling
+      tags: [patient]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccountingEntry"
+
+  /patient/appointments:
+    get:
+      operationId: listPatientAppointments
+      tags: [patient]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Appointment"
+    post:
+      operationId: createPatientAppointment
+      tags: [patient]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAppointmentInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+
+  /patient/appointments/{id}/cancel:
+    patch:
+      operationId: cancelPatientAppointment
+      tags: [patient]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+
+  /patient/messages:
+    get:
+      operationId: listPatientMessages
+      tags: [patient]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+    post:
+      operationId: sendPatientMessage
+      tags: [patient]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get summary stats for dashboard cards
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/activity:
+    get:
+      operationId: getDashboardActivity
+      tags: [dashboard]
+      summary: Get recent activity feed
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+  # ─── Departments ──────────────────────────────────────────────────────────
+  /departments:
+    get:
+      operationId: listDepartments
+      tags: [departments]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Department"
+    post:
+      operationId: createDepartment
+      tags: [departments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepartmentInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Department"
+
+  /departments/{id}:
+    get:
+      operationId: getDepartment
+      tags: [departments]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Department"
+    patch:
+      operationId: updateDepartment
+      tags: [departments]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepartmentUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Department"
+    delete:
+      operationId: deleteDepartment
+      tags: [departments]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Vendors ──────────────────────────────────────────────────────────────
+  /vendors:
+    get:
+      operationId: listVendors
+      tags: [vendors]
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 25 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedVendors"
+    post:
+      operationId: createVendor
+      tags: [vendors]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+
+  /vendors/{id}:
+    get:
+      operationId: getVendor
+      tags: [vendors]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+    patch:
+      operationId: updateVendor
+      tags: [vendors]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+    delete:
+      operationId: deleteVendor
+      tags: [vendors]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Employees ────────────────────────────────────────────────────────────
+  /employees:
+    get:
+      operationId: listEmployees
+      tags: [employees]
+      parameters:
+        - { name: department_id, in: query, schema: { type: integer } }
+        - { name: is_doctor, in: query, schema: { type: boolean } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 25 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedEmployees"
+    post:
+      operationId: createEmployee
+      tags: [employees]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+
+  /employees/{id}:
+    get:
+      operationId: getEmployee
+      tags: [employees]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+    patch:
+      operationId: updateEmployee
+      tags: [employees]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+    delete:
+      operationId: deleteEmployee
+      tags: [employees]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Patients ─────────────────────────────────────────────────────────────
+  /patients:
+    get:
+      operationId: listPatients
+      tags: [patients]
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: patient_type, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 25 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedPatients"
+    post:
+      operationId: createPatient
+      tags: [patients]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatientInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+
+  /patients/{id}:
+    get:
+      operationId: getPatient
+      tags: [patients]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+    patch:
+      operationId: updatePatient
+      tags: [patients]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatientUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+    delete:
+      operationId: deletePatient
+      tags: [patients]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  /patients/{id}/discharge:
+    patch:
+      operationId: dischargePatient
+      tags: [patients]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DischargeInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+
+  # ─── Vitals ───────────────────────────────────────────────────────────────
+  /patients/{patientId}/vitals:
+    get:
+      operationId: listVitals
+      tags: [vitals]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vital"
+    post:
+      operationId: createVital
+      tags: [vitals]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VitalInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vital"
+
+  # ─── Medicines ────────────────────────────────────────────────────────────
+  /medicines:
+    get:
+      operationId: listMedicines
+      tags: [medicines]
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: low_stock, in: query, schema: { type: boolean } }
+        - { name: limit, in: query, schema: { type: integer, default: 25 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedMedicines"
+    post:
+      operationId: createMedicine
+      tags: [medicines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MedicineInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Medicine"
+
+  /medicines/{id}:
+    get:
+      operationId: getMedicine
+      tags: [medicines]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Medicine"
+    patch:
+      operationId: updateMedicine
+      tags: [medicines]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MedicineUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Medicine"
+    delete:
+      operationId: deleteMedicine
+      tags: [medicines]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Prescriptions ────────────────────────────────────────────────────────
+  /prescriptions:
+    get:
+      operationId: listPrescriptions
+      tags: [prescriptions]
+      parameters:
+        - { name: patient_id, in: query, schema: { type: integer } }
+        - { name: doctor_id, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Prescription"
+    post:
+      operationId: createPrescription
+      tags: [prescriptions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrescriptionInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prescription"
+
+  /prescriptions/{id}:
+    get:
+      operationId: getPrescription
+      tags: [prescriptions]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prescription"
+    patch:
+      operationId: updatePrescription
+      tags: [prescriptions]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrescriptionUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prescription"
+    delete:
+      operationId: deletePrescription
+      tags: [prescriptions]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Lab Reports ──────────────────────────────────────────────────────────
+  /lab-reports:
+    get:
+      operationId: listLabReports
+      tags: [labs]
+      parameters:
+        - { name: patient_id, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LabReport"
+    post:
+      operationId: createLabReport
+      tags: [labs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LabReportInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabReport"
+
+  /lab-reports/{id}:
+    get:
+      operationId: getLabReport
+      tags: [labs]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabReport"
+    patch:
+      operationId: updateLabReport
+      tags: [labs]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LabReportUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabReport"
+    delete:
+      operationId: deleteLabReport
+      tags: [labs]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Surgeries ────────────────────────────────────────────────────────────
+  /surgeries:
+    get:
+      operationId: listSurgeries
+      tags: [surgeries]
+      parameters:
+        - { name: patient_id, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Surgery"
+    post:
+      operationId: createSurgery
+      tags: [surgeries]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SurgeryInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Surgery"
+
+  /surgeries/{id}:
+    get:
+      operationId: getSurgery
+      tags: [surgeries]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Surgery"
+    patch:
+      operationId: updateSurgery
+      tags: [surgeries]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SurgeryUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Surgery"
+    delete:
+      operationId: deleteSurgery
+      tags: [surgeries]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Inventory ────────────────────────────────────────────────────────────
+  /inventory:
+    get:
+      operationId: listInventory
+      tags: [inventory]
+      parameters:
+        - { name: department_id, in: query, schema: { type: integer } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 25 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedInventory"
+    post:
+      operationId: createInventoryItem
+      tags: [inventory]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryItemInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryItem"
+
+  /inventory/{id}:
+    get:
+      operationId: getInventoryItem
+      tags: [inventory]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryItem"
+    patch:
+      operationId: updateInventoryItem
+      tags: [inventory]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryItemUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryItem"
+    delete:
+      operationId: deleteInventoryItem
+      tags: [inventory]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Assets ───────────────────────────────────────────────────────────────
+  /assets:
+    get:
+      operationId: listAssets
+      tags: [assets]
+      parameters:
+        - { name: department_id, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Asset"
+    post:
+      operationId: createAsset
+      tags: [assets]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Asset"
+
+  /assets/{id}:
+    get:
+      operationId: getAsset
+      tags: [assets]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Asset"
+    patch:
+      operationId: updateAsset
+      tags: [assets]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Asset"
+    delete:
+      operationId: deleteAsset
+      tags: [assets]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Accounting ───────────────────────────────────────────────────────────
+  /accounting/payables:
+    get:
+      operationId: listPayables
+      tags: [accounting]
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccountingEntry"
+    post:
+      operationId: createPayable
+      tags: [accounting]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountingEntryInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountingEntry"
+
+  /accounting/payables/{id}:
+    patch:
+      operationId: updatePayable
+      tags: [accounting]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountingEntryUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountingEntry"
+    delete:
+      operationId: deletePayable
+      tags: [accounting]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  /accounting/receivables:
+    get:
+      operationId: listReceivables
+      tags: [accounting]
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccountingEntry"
+    post:
+      operationId: createReceivable
+      tags: [accounting]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountingEntryInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountingEntry"
+
+  /accounting/receivables/{id}:
+    patch:
+      operationId: updateReceivable
+      tags: [accounting]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountingEntryUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountingEntry"
+    delete:
+      operationId: deleteReceivable
+      tags: [accounting]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  /accounting/summary:
+    get:
+      operationId: getAccountingSummary
+      tags: [accounting]
+      summary: Get accounting totals and recent transactions
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountingSummary"
+
+  # ─── Payroll ──────────────────────────────────────────────────────────────
+  /payroll:
+    get:
+      operationId: listPayroll
+      tags: [payroll]
+      parameters:
+        - { name: employee_id, in: query, schema: { type: integer } }
+        - { name: month, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PayrollRecord"
+    post:
+      operationId: createPayroll
+      tags: [payroll]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayrollInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRecord"
+
+  /payroll/{id}:
+    get:
+      operationId: getPayroll
+      tags: [payroll]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRecord"
+    patch:
+      operationId: updatePayroll
+      tags: [payroll]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayrollUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRecord"
+    delete:
+      operationId: deletePayroll
+      tags: [payroll]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Notifications ────────────────────────────────────────────────────────
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      parameters:
+        - { name: unread_only, in: query, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+
+  /notifications/{id}/read:
+    patch:
+      operationId: markNotificationRead
+      tags: [notifications]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+
+  /notifications/read-all:
+    patch:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      responses:
+        "204":
+          description: Done
+
+  # ─── Settings ─────────────────────────────────────────────────────────────
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    patch:
+      operationId: updateSettings
+      tags: [settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+
+  # ─── Reports ──────────────────────────────────────────────────────────────
+  /reports/patients:
+    get:
+      operationId: getPatientReport
+      tags: [dashboard]
+      parameters:
+        - { name: start_date, in: query, schema: { type: string } }
+        - { name: end_date, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatientReport"
+
+  /reports/financial:
+    get:
+      operationId: getFinancialReport
+      tags: [dashboard]
+      parameters:
+        - { name: start_date, in: query, schema: { type: string } }
+        - { name: end_date, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinancialReport"
+
+# ─── Components ───────────────────────────────────────────────────────────────
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+
+    DashboardStats:
+      type: object
+      required:
+        - totalPatients
+        - inpatients
+        - outpatients
+        - totalDoctors
+        - totalEmployees
+        - totalMedicines
+        - lowStockMedicines
+        - todayLabReports
+        - scheduledSurgeries
+        - pendingPayroll
+        - totalVendors
+        - totalAssets
+      properties:
+        totalPatients: { type: integer }
+        inpatients: { type: integer }
+        outpatients: { type: integer }
+        totalDoctors: { type: integer }
+        totalEmployees: { type: integer }
+        totalMedicines: { type: integer }
+        lowStockMedicines: { type: integer }
+        todayLabReports: { type: integer }
+        scheduledSurgeries: { type: integer }
+        pendingPayroll: { type: integer }
+        totalVendors: { type: integer }
+        totalAssets: { type: integer }
+
+    ActivityItem:
+      type: object
+      required: [id, type, description, createdAt]
+      properties:
+        id: { type: integer }
+        type: { type: string }
+        description: { type: string }
+        relatedId: { type: ["integer", "null"] }
+        relatedName: { type: ["string", "null"] }
+        createdAt: { type: string }
+
+    Department:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: ["string", "null"] }
+        employeeCount: { type: integer }
+        createdAt: { type: string }
+
+    DepartmentInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+
+    DepartmentUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+
+    Account:
+      type: object
+      required: [clerkUserId, banned, createdAt]
+      properties:
+        clerkUserId: { type: string }
+        email: { type: ["string", "null"] }
+        firstName: { type: ["string", "null"] }
+        lastName: { type: ["string", "null"] }
+        role: { type: ["string", "null"], enum: [admin, doctor, patient, null] }
+        banned: { type: boolean }
+        createdAt: { type: string }
+        employeeId: { type: ["integer", "null"] }
+        patientId: { type: ["integer", "null"] }
+        isDoctor: { type: ["boolean", "null"] }
+        approvalStatus: { type: ["string", "null"] }
+
+    AccountActionResult:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+
+    AccountRoleInput:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [admin, doctor, patient] }
+
+    RegisterDoctorInput:
+      type: object
+      required: [firstName, lastName, specialization, qualification, licenseNumber, licenseAuthority, licenseExpiry]
+      properties:
+        firstName: { type: string, minLength: 1 }
+        lastName: { type: string, minLength: 1 }
+        dateOfBirth: { type: string }
+        gender: { type: string }
+        phone: { type: string }
+        address: { type: string }
+        specialization: { type: string, minLength: 1 }
+        qualification: { type: string, minLength: 1 }
+        licenseNumber: { type: string, minLength: 1 }
+        licenseAuthority: { type: string, minLength: 1 }
+        licenseExpiry: { type: string, minLength: 1 }
+        university: { type: string }
+        yearsExperience: { type: integer }
+        languages: { type: string }
+        departmentId: { type: integer }
+        preferredDepartment: { type: string }
+        consultationFee: { type: number }
+        documents: { type: string }
+
+    DoctorPrescriptionInput:
+      type: object
+      required: [prescribedDate, items]
+      properties:
+        prescribedDate: { type: string }
+        notes: { type: string }
+        status: { type: string }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionItem"
+
+    Vendor:
+      type: object
+      required: [id, company, status, createdAt]
+      properties:
+        id: { type: integer }
+        company: { type: string }
+        contactPerson: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        address: { type: ["string", "null"] }
+        website: { type: ["string", "null"] }
+        products: { type: ["string", "null"] }
+        status: { type: string }
+        createdAt: { type: string }
+
+    VendorInput:
+      type: object
+      required: [company]
+      properties:
+        company: { type: string, minLength: 1 }
+        contactPerson: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        address: { type: string }
+        website: { type: string }
+        products: { type: string }
+        status: { type: string }
+
+    VendorUpdate:
+      type: object
+      properties:
+        company: { type: string, minLength: 1 }
+        contactPerson: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        address: { type: string }
+        website: { type: string }
+        products: { type: string }
+        status: { type: string }
+
+    Employee:
+      type: object
+      required: [id, firstName, lastName, designation, status, joiningDate, createdAt]
+      properties:
+        id: { type: integer }
+        firstName: { type: string }
+        lastName: { type: string }
+        gender: { type: ["string", "null"] }
+        dateOfBirth: { type: ["string", "null"] }
+        departmentId: { type: ["integer", "null"] }
+        departmentName: { type: ["string", "null"] }
+        designation: { type: string }
+        phone: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        salary: { type: ["number", "null"] }
+        address: { type: ["string", "null"] }
+        status: { type: string }
+        joiningDate: { type: string }
+        isDoctor: { type: boolean }
+        licenseNumber: { type: ["string", "null"] }
+        licenseAuthority: { type: ["string", "null"] }
+        licenseExpiry: { type: ["string", "null"] }
+        specialization: { type: ["string", "null"] }
+        qualification: { type: ["string", "null"] }
+        university: { type: ["string", "null"] }
+        yearsExperience: { type: ["integer", "null"] }
+        languages: { type: ["string", "null"] }
+        documents: { type: ["string", "null"] }
+        consultationFee: { type: ["number", "null"] }
+        preferredDepartment: { type: ["string", "null"] }
+        clerkUserId: { type: ["string", "null"] }
+        approvalStatus: { type: string }
+        createdAt: { type: string }
+
+    EmployeeInput:
+      type: object
+      required: [firstName, lastName, designation, joiningDate]
+      properties:
+        firstName: { type: string, minLength: 1 }
+        lastName: { type: string, minLength: 1 }
+        gender: { type: string }
+        departmentId: { type: integer }
+        designation: { type: string, minLength: 1 }
+        phone: { type: string }
+        email: { type: string }
+        salary: { type: number }
+        address: { type: string }
+        status: { type: string }
+        joiningDate: { type: string }
+        isDoctor: { type: boolean }
+        licenseNumber: { type: string }
+        specialization: { type: string }
+        qualification: { type: string }
+        yearsExperience: { type: integer }
+
+    EmployeeUpdate:
+      type: object
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        gender: { type: string }
+        departmentId: { type: integer }
+        designation: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        salary: { type: number }
+        address: { type: string }
+        status: { type: string }
+        joiningDate: { type: string }
+        isDoctor: { type: boolean }
+        licenseNumber: { type: string }
+        specialization: { type: string }
+        qualification: { type: string }
+        yearsExperience: { type: integer }
+
+    Patient:
+      type: object
+      required: [id, firstName, lastName, patientType, status, admissionDate, createdAt]
+      properties:
+        id: { type: integer }
+        firstName: { type: string }
+        lastName: { type: string }
+        gender: { type: ["string", "null"] }
+        age: { type: ["integer", "null"] }
+        dateOfBirth: { type: ["string", "null"] }
+        address: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        emergencyContact: { type: ["string", "null"] }
+        emergencyContactName: { type: ["string", "null"] }
+        emergencyContactRelationship: { type: ["string", "null"] }
+        emergencyContactPhone: { type: ["string", "null"] }
+        patientType: { type: string }
+        bloodGroup: { type: ["string", "null"] }
+        disease: { type: ["string", "null"] }
+        allergies: { type: ["string", "null"] }
+        medicalHistory: { type: ["string", "null"] }
+        currentMedications: { type: ["string", "null"] }
+        previousSurgeries: { type: ["string", "null"] }
+        insuranceProvider: { type: ["string", "null"] }
+        insuranceNumber: { type: ["string", "null"] }
+        policyHolderName: { type: ["string", "null"] }
+        admissionDate: { type: string }
+        dischargeDate: { type: ["string", "null"] }
+        status: { type: string }
+        assignedDoctorId: { type: ["integer", "null"] }
+        assignedDoctorName: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+        clerkUserId: { type: ["string", "null"] }
+        createdAt: { type: string }
+
+    PatientInput:
+      type: object
+      required: [firstName, lastName, patientType, admissionDate]
+      properties:
+        firstName: { type: string, minLength: 1 }
+        lastName: { type: string, minLength: 1 }
+        gender: { type: string }
+        age: { type: integer }
+        dateOfBirth: { type: string }
+        address: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        emergencyContact: { type: string }
+        patientType: { type: string }
+        bloodGroup: { type: string }
+        disease: { type: string }
+        admissionDate: { type: string }
+        status: { type: string }
+        assignedDoctorId: { type: integer }
+        notes: { type: string }
+
+    PatientUpdate:
+      type: object
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        gender: { type: string }
+        age: { type: integer }
+        dateOfBirth: { type: string }
+        address: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        emergencyContact: { type: string }
+        patientType: { type: string }
+        bloodGroup: { type: string }
+        disease: { type: string }
+        admissionDate: { type: string }
+        status: { type: string }
+        assignedDoctorId: { type: integer }
+        notes: { type: string }
+
+    DischargeInput:
+      type: object
+      required: [dischargeDate]
+      properties:
+        dischargeDate: { type: string }
+        notes: { type: string }
+
+    Vital:
+      type: object
+      required: [id, patientId, recordedAt, createdAt]
+      properties:
+        id: { type: integer }
+        patientId: { type: integer }
+        temperature: { type: ["number", "null"] }
+        pulse: { type: ["integer", "null"] }
+        systolicBp: { type: ["integer", "null"] }
+        diastolicBp: { type: ["integer", "null"] }
+        respiration: { type: ["integer", "null"] }
+        weight: { type: ["number", "null"] }
+        height: { type: ["number", "null"] }
+        bmi: { type: ["number", "null"] }
+        oxygenSaturation: { type: ["number", "null"] }
+        bloodSugar: { type: ["number", "null"] }
+        recordedBy: { type: ["string", "null"] }
+        recordedAt: { type: string }
+        createdAt: { type: string }
+
+    VitalInput:
+      type: object
+      required: [recordedAt]
+      properties:
+        temperature: { type: number }
+        pulse: { type: integer }
+        systolicBp: { type: integer }
+        diastolicBp: { type: integer }
+        respiration: { type: integer }
+        weight: { type: number }
+        height: { type: number }
+        oxygenSaturation: { type: number }
+        bloodSugar: { type: number }
+        recordedBy: { type: string }
+        recordedAt: { type: string }
+
+    Medicine:
+      type: object
+      required: [id, name, category, quantity, minimumStock, purchasePrice, sellingPrice, status, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        barcode: { type: ["string", "null"] }
+        category: { type: string }
+        vendorId: { type: ["integer", "null"] }
+        vendorName: { type: ["string", "null"] }
+        quantity: { type: integer }
+        minimumStock: { type: integer }
+        purchasePrice: { type: number }
+        sellingPrice: { type: number }
+        expiryDate: { type: ["string", "null"] }
+        description: { type: ["string", "null"] }
+        status: { type: string }
+        isLowStock: { type: boolean }
+        createdAt: { type: string }
+
+    MedicineInput:
+      type: object
+      required: [name, category, quantity, minimumStock, purchasePrice, sellingPrice]
+      properties:
+        name: { type: string, minLength: 1 }
+        barcode: { type: string }
+        category: { type: string }
+        vendorId: { type: integer }
+        quantity: { type: integer }
+        minimumStock: { type: integer }
+        purchasePrice: { type: number }
+        sellingPrice: { type: number }
+        expiryDate: { type: string }
+        description: { type: string }
+        status: { type: string }
+
+    MedicineUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        barcode: { type: string }
+        category: { type: string }
+        vendorId: { type: integer }
+        quantity: { type: integer }
+        minimumStock: { type: integer }
+        purchasePrice: { type: number }
+        sellingPrice: { type: number }
+        expiryDate: { type: string }
+        description: { type: string }
+        status: { type: string }
+
+    PrescriptionItem:
+      type: object
+      required: [medicineId, medicineName, dosage, frequency, duration]
+      properties:
+        medicineId: { type: integer }
+        medicineName: { type: string }
+        dosage: { type: string }
+        frequency: { type: string }
+        duration: { type: string }
+        instructions: { type: ["string", "null"] }
+
+    Prescription:
+      type: object
+      required: [id, patientId, doctorId, prescribedDate, status, createdAt]
+      properties:
+        id: { type: integer }
+        patientId: { type: integer }
+        patientName: { type: ["string", "null"] }
+        doctorId: { type: integer }
+        doctorName: { type: ["string", "null"] }
+        prescribedDate: { type: string }
+        notes: { type: ["string", "null"] }
+        status: { type: string }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionItem"
+        createdAt: { type: string }
+
+    PrescriptionInput:
+      type: object
+      required: [patientId, doctorId, prescribedDate, items]
+      properties:
+        patientId: { type: integer }
+        doctorId: { type: integer }
+        prescribedDate: { type: string }
+        notes: { type: string }
+        status: { type: string }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionItem"
+
+    PrescriptionUpdate:
+      type: object
+      properties:
+        notes: { type: string }
+        status: { type: string }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionItem"
+
+    LabReport:
+      type: object
+      required: [id, patientId, testType, status, reportDate, createdAt]
+      properties:
+        id: { type: integer }
+        patientId: { type: integer }
+        patientName: { type: ["string", "null"] }
+        doctorId: { type: ["integer", "null"] }
+        doctorName: { type: ["string", "null"] }
+        technicianName: { type: ["string", "null"] }
+        testType: { type: string }
+        result: { type: ["string", "null"] }
+        remarks: { type: ["string", "null"] }
+        status: { type: string }
+        reportDate: { type: string }
+        createdAt: { type: string }
+
+    LabReportInput:
+      type: object
+      required: [patientId, testType, reportDate]
+      properties:
+        patientId: { type: integer }
+        doctorId: { type: integer }
+        technicianName: { type: string }
+        testType: { type: string }
+        result: { type: string }
+        remarks: { type: string }
+        status: { type: string }
+        reportDate: { type: string }
+
+    LabReportUpdate:
+      type: object
+      properties:
+        doctorId: { type: integer }
+        technicianName: { type: string }
+        testType: { type: string }
+        result: { type: string }
+        remarks: { type: string }
+        status: { type: string }
+        reportDate: { type: string }
+
+    Surgery:
+      type: object
+      required: [id, patientId, surgeonId, departmentId, scheduledDate, status, createdAt]
+      properties:
+        id: { type: integer }
+        patientId: { type: integer }
+        patientName: { type: ["string", "null"] }
+        surgeonId: { type: integer }
+        surgeonName: { type: ["string", "null"] }
+        departmentId: { type: integer }
+        departmentName: { type: ["string", "null"] }
+        scheduledDate: { type: string }
+        operatingRoom: { type: ["string", "null"] }
+        diagnosis: { type: ["string", "null"] }
+        procedure: { type: ["string", "null"] }
+        status: { type: string }
+        notes: { type: ["string", "null"] }
+        createdAt: { type: string }
+
+    SurgeryInput:
+      type: object
+      required: [patientId, surgeonId, departmentId, scheduledDate]
+      properties:
+        patientId: { type: integer }
+        surgeonId: { type: integer }
+        departmentId: { type: integer }
+        scheduledDate: { type: string }
+        operatingRoom: { type: string }
+        diagnosis: { type: string }
+        procedure: { type: string }
+        status: { type: string }
+        notes: { type: string }
+
+    SurgeryUpdate:
+      type: object
+      properties:
+        surgeonId: { type: integer }
+        departmentId: { type: integer }
+        scheduledDate: { type: string }
+        operatingRoom: { type: string }
+        diagnosis: { type: string }
+        procedure: { type: string }
+        status: { type: string }
+        notes: { type: string }
+
+    InventoryItem:
+      type: object
+      required: [id, name, category, quantity, unit, status, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        category: { type: string }
+        vendorId: { type: ["integer", "null"] }
+        vendorName: { type: ["string", "null"] }
+        departmentId: { type: ["integer", "null"] }
+        departmentName: { type: ["string", "null"] }
+        quantity: { type: integer }
+        unit: { type: string }
+        purchaseDate: { type: ["string", "null"] }
+        status: { type: string }
+        notes: { type: ["string", "null"] }
+        createdAt: { type: string }
+
+    InventoryItemInput:
+      type: object
+      required: [name, category, quantity, unit]
+      properties:
+        name: { type: string, minLength: 1 }
+        category: { type: string }
+        vendorId: { type: integer }
+        departmentId: { type: integer }
+        quantity: { type: integer }
+        unit: { type: string }
+        purchaseDate: { type: string }
+        status: { type: string }
+        notes: { type: string }
+
+    InventoryItemUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        category: { type: string }
+        vendorId: { type: integer }
+        departmentId: { type: integer }
+        quantity: { type: integer }
+        unit: { type: string }
+        purchaseDate: { type: string }
+        status: { type: string }
+        notes: { type: string }
+
+    Asset:
+      type: object
+      required: [id, name, departmentId, condition, quantity, status, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        departmentId: { type: integer }
+        departmentName: { type: ["string", "null"] }
+        vendorId: { type: ["integer", "null"] }
+        vendorName: { type: ["string", "null"] }
+        serialNumber: { type: ["string", "null"] }
+        purchaseDate: { type: ["string", "null"] }
+        condition: { type: string }
+        quantity: { type: integer }
+        status: { type: string }
+        createdAt: { type: string }
+
+    AssetInput:
+      type: object
+      required: [name, departmentId, condition, quantity]
+      properties:
+        name: { type: string, minLength: 1 }
+        departmentId: { type: integer }
+        vendorId: { type: integer }
+        serialNumber: { type: string }
+        purchaseDate: { type: string }
+        condition: { type: string }
+        quantity: { type: integer }
+        status: { type: string }
+
+    AssetUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        departmentId: { type: integer }
+        vendorId: { type: integer }
+        serialNumber: { type: string }
+        purchaseDate: { type: string }
+        condition: { type: string }
+        quantity: { type: integer }
+        status: { type: string }
+
+    AccountingEntry:
+      type: object
+      required: [id, entryType, amount, description, entryDate, status, createdAt]
+      properties:
+        id: { type: integer }
+        entryType: { type: string }
+        vendorId: { type: ["integer", "null"] }
+        vendorName: { type: ["string", "null"] }
+        patientId: { type: ["integer", "null"] }
+        patientName: { type: ["string", "null"] }
+        amount: { type: number }
+        description: { type: string }
+        entryDate: { type: string }
+        status: { type: string }
+        createdAt: { type: string }
+
+    AccountingEntryInput:
+      type: object
+      required: [amount, description, entryDate]
+      properties:
+        vendorId: { type: integer }
+        patientId: { type: integer }
+        amount: { type: number }
+        description: { type: string, minLength: 1 }
+        entryDate: { type: string }
+        status: { type: string }
+
+    AccountingEntryUpdate:
+      type: object
+      properties:
+        vendorId: { type: integer }
+        patientId: { type: integer }
+        amount: { type: number }
+        description: { type: string }
+        entryDate: { type: string }
+        status: { type: string }
+
+    AccountingSummary:
+      type: object
+      required: [totalPayables, totalReceivables, paidPayables, paidReceivables, pendingPayables, pendingReceivables]
+      properties:
+        totalPayables: { type: number }
+        totalReceivables: { type: number }
+        paidPayables: { type: number }
+        paidReceivables: { type: number }
+        pendingPayables: { type: number }
+        pendingReceivables: { type: number }
+
+    PayrollRecord:
+      type: object
+      required: [id, employeeId, salary, netSalary, month, status, createdAt]
+      properties:
+        id: { type: integer }
+        employeeId: { type: integer }
+        employeeName: { type: ["string", "null"] }
+        salary: { type: number }
+        bonus: { type: number }
+        deductions: { type: number }
+        tax: { type: number }
+        netSalary: { type: number }
+        month: { type: string }
+        status: { type: string }
+        receiptNumber: { type: ["string", "null"] }
+        generatedDate: { type: ["string", "null"] }
+        createdAt: { type: string }
+
+    PayrollInput:
+      type: object
+      required: [employeeId, salary, month]
+      properties:
+        employeeId: { type: integer }
+        salary: { type: number }
+        bonus: { type: number }
+        deductions: { type: number }
+        tax: { type: number }
+        month: { type: string }
+        status: { type: string }
+
+    PayrollUpdate:
+      type: object
+      properties:
+        bonus: { type: number }
+        deductions: { type: number }
+        tax: { type: number }
+        status: { type: string }
+        receiptNumber: { type: string }
+        generatedDate: { type: string }
+
+    Notification:
+      type: object
+      required: [id, type, title, message, isRead, createdAt]
+      properties:
+        id: { type: integer }
+        type: { type: string }
+        title: { type: string }
+        message: { type: string }
+        isRead: { type: boolean }
+        relatedId: { type: ["integer", "null"] }
+        createdAt: { type: string }
+
+    Settings:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer }
+        hospitalName: { type: string }
+        address: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        timezone: { type: ["string", "null"] }
+        currency: { type: ["string", "null"] }
+        theme: { type: ["string", "null"] }
+        language: { type: ["string", "null"] }
+        updatedAt: { type: string }
+
+    SettingsUpdate:
+      type: object
+      properties:
+        hospitalName: { type: string }
+        address: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        timezone: { type: string }
+        currency: { type: string }
+        theme: { type: string }
+        language: { type: string }
+
+    PatientReport:
+      type: object
+      required: [totalAdmitted, totalDischarged, inpatients, outpatients, byBloodGroup, byGender]
+      properties:
+        totalAdmitted: { type: integer }
+        totalDischarged: { type: integer }
+        inpatients: { type: integer }
+        outpatients: { type: integer }
+        byBloodGroup:
+          type: array
+          items:
+            type: object
+            required: [bloodGroup, count]
+            properties:
+              bloodGroup: { type: string }
+              count: { type: integer }
+        byGender:
+          type: array
+          items:
+            type: object
+            required: [gender, count]
+            properties:
+              gender: { type: string }
+              count: { type: integer }
+
+    FinancialReport:
+      type: object
+      required: [totalRevenue, totalExpenses, netIncome, payrollExpenses]
+      properties:
+        totalRevenue: { type: number }
+        totalExpenses: { type: number }
+        netIncome: { type: number }
+        payrollExpenses: { type: number }
+        byMonth:
+          type: array
+          items:
+            type: object
+            required: [month, revenue, expenses]
+            properties:
+              month: { type: string }
+              revenue: { type: number }
+              expenses: { type: number }
+
+    Appointment:
+      type: object
+      required: [id, patientId, doctorId, requestedDate, status, createdAt]
+      properties:
+        id: { type: integer }
+        patientId: { type: integer }
+        patientName: { type: ["string", "null"] }
+        doctorId: { type: integer }
+        doctorName: { type: ["string", "null"] }
+        requestedDate: { type: string }
+        reason: { type: ["string", "null"] }
+        status: { type: string }
+        notes: { type: ["string", "null"] }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+
+    CreateAppointmentInput:
+      type: object
+      required: [requestedDate]
+      properties:
+        requestedDate: { type: string }
+        reason: { type: string }
+
+    UpdateAppointmentInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [confirmed, completed, cancelled] }
+        notes: { type: string }
+
+    Message:
+      type: object
+      required: [id, patientId, doctorId, senderRole, body, createdAt]
+      properties:
+        id: { type: integer }
+        patientId: { type: integer }
+        doctorId: { type: integer }
+        senderRole: { type: string }
+        body: { type: string }
+        createdAt: { type: string }
+        readAt: { type: ["string", "null"] }
+
+    SendMessageInput:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1 }
+
+    RegisterPatientInput:
+      type: object
+      required: [firstName, lastName, dateOfBirth, gender, phone]
+      properties:
+        firstName: { type: string, minLength: 1 }
+        lastName: { type: string, minLength: 1 }
+        dateOfBirth: { type: string, minLength: 1 }
+        gender: { type: string, minLength: 1 }
+        phone: { type: string, minLength: 1 }
+        address: { type: string }
+        emergencyContactName: { type: string }
+        emergencyContactRelationship: { type: string }
+        emergencyContactPhone: { type: string }
+        bloodGroup: { type: string }
+        allergies: { type: string }
+        medicalHistory: { type: string }
+        currentMedications: { type: string }
+        previousSurgeries: { type: string }
+        insuranceProvider: { type: string }
+        insuranceNumber: { type: string }
+        policyHolderName: { type: string }
+
+    PaginatedPatients:
+      type: object
+      required: [data, total]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Patient" }
+        total: { type: integer }
+
+    PaginatedEmployees:
+      type: object
+      required: [data, total]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Employee" }
+        total: { type: integer }
+
+    PaginatedMedicines:
+      type: object
+      required: [data, total]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Medicine" }
+        total: { type: integer }
+
+    PaginatedInventory:
+      type: object
+      required: [data, total]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryItem" }
+        total: { type: integer }
+
+    PaginatedVendors:
+      type: object
+      required: [data, total]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Vendor" }
+        total: { type: integer }
